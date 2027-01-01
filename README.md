@@ -4,7 +4,7 @@
 > 이 저장소의 모든 키·URL은 더미값이며 실제 Supabase 프로젝트·개인정보와 아무 관련이 없습니다.
 
 바이브패치(VibePatch)가 Next.js + Supabase 스택의 코드를 점검하고 **수정 PR**을 만들어 주는 과정을 보여 주기 위한 작은 주문(order) API 예제입니다.
-`main` 브랜치에는 아래 취약점 4가지가 의도적으로 남아 있고, `fix/security-rls-and-auth` 브랜치의 PR에서 모두 수정합니다.
+`fix/security-rls-and-auth` 브랜치의 PR에서 아래 취약점 4가지를 모두 수정했습니다. (`main` 브랜치는 수정 전 상태를 그대로 보존합니다.)
 
 ## 이 저장소의 4가지 취약점
 
@@ -18,30 +18,17 @@
 ## 파일 구성
 
 ```
-app/api/orders/route.ts             주문 생성(POST) · 삭제(DELETE) API
-lib/supabase.ts                     Supabase 클라이언트 (브라우저용 + 서버 관리자용)
-supabase/migrations/001_orders.sql  orders 테이블 · 접근 정책(RLS)
-next.config.mjs                     Next.js 설정
+app/api/orders/route.ts             주문 생성(POST) · 삭제(DELETE) API — 세션 인증 · 서버 가격 계산
+lib/supabase.ts                     브라우저용 Supabase 클라이언트 (공개 키만)
+lib/supabase-server.ts              서버용 세션 클라이언트 (RLS 그대로 적용)
+lib/supabase-admin.ts               서버 전용 관리자 클라이언트 (service_role, 웹훅·배치 전용)
+lib/products.ts                     서버 가격표
+supabase/migrations/001_orders.sql  orders 테이블 · RLS · 본인 주문만 허용 정책
+next.config.mjs                     Next.js 설정 · 보안 헤더 3종
 .env.example                        더미 환경변수
 ```
 
-## 취약 상태 재현 예시
+## 수정 내용
 
-`.env.example`의 값은 전부 더미라 실제 Supabase에 연결되지 않습니다. 실제 프로젝트에 연결해 시연하지 마세요.
-취약점 3은 로컬 서버를 띄우면 이렇게 확인됩니다.
-
-```sh
-# 로그인 없이 1원짜리 주문 만들기
-curl -X POST http://localhost:3000/api/orders \
-  -H 'Content-Type: application/json' \
-  -d '{"user_id":"00000000-0000-0000-0000-000000000000","product_name":"데모 상품","amount":1}'
-
-# 로그인 없이 id만으로 주문 삭제하기
-curl -X DELETE http://localhost:3000/api/orders \
-  -H 'Content-Type: application/json' \
-  -d '{"id":"00000000-0000-0000-0000-000000000000"}'
-```
-
-## 수정 버전
-
-`fix/security-rls-and-auth` → `main` PR에 4가지 수정이 **Before/After 표 · 실제 사고 예시 · 머지 전 체크리스트**로 정리되어 있습니다.
+PR 본문에 **Before/After 표 · 실제 사고 예시 · 머지 전 체크리스트**를 정리해 두었습니다.
+이제 로그인 없이 `/api/orders`를 부르면 `401 Unauthorized`가 돌아옵니다.
